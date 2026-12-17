@@ -1,0 +1,37 @@
+SOFTPHONE - GOBIERNO DE SANTA CRUZ
+Guía rápida
+==================================
+
+PRIMERA VEZ
+1. Abrí "Softphone Santa Cruz" desde el escritorio o el menú Inicio.
+2. Te pide la cuenta. Completá los datos que te pasó Informática:
+   - Automática: interno y PIN.
+   - Manual: central, interno, usuario y clave.
+3. Arriba tiene que decir "✔ Registrado". Listo para usar.
+
+LLAMAR
+- Escribí el interno y tocá "📞 Llamar" (o Enter).
+- O buscalo en la pestaña "Directorio" y hacé doble clic.
+- Durante la llamada, el teclado manda los tonos para los menús.
+
+ATENDER
+- Cuando suena, la ventana aparece sola: "📞 Atender" o "✖ Rechazar".
+- "↪ Desviar" pasa la llamada a otro interno sin atenderla.
+
+TRANSFERIR
+- En llamada, tocá "↪ Transferir" y escribí el interno de destino.
+
+SILENCIAR
+- "🎤 Silenciar" apaga tu micrófono; el otro no te escucha.
+
+AURICULAR O PARLANTE
+- ⚙ Opciones → Audio... y elegí el micrófono y el parlante.
+
+SI ALGO NO ANDA
+- ⚙ Opciones → Estadísticas de conexión.
+  Ahí ves si la central responde y, en llamada, si la voz entra y sale.
+- Tocá "📋 Copiar informe" y pegalo en el mensaje a Informática.
+
+El programa queda junto al reloj (bandeja del sistema) aunque cierres la
+ventana, para que sigas recibiendo llamadas. Para cerrarlo del todo:
+clic derecho en el ícono → Salir.

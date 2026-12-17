@@ -1,0 +1,7 @@
+<!DOCTYPE RCC>
+<RCC version="1.0">
+  <qresource prefix="/">
+    <file alias="logo.png">logo.png</file>
+    <file alias="app.png">app.png</file>
+  </qresource>
+</RCC>

@@ -1,0 +1,19 @@
+Softphone - Gobierno de Santa Cruz
+Subsecretaría de Informática - Secretaría General de la Gobernación
+
+Este programa es software libre: puede redistribuirlo y/o modificarlo bajo los
+términos de la Licencia Pública General GNU (GPL) versión 2 o posterior,
+publicada por la Free Software Foundation.
+
+Se distribuye con la esperanza de que sea útil, pero SIN NINGUNA GARANTÍA,
+incluso sin la garantía implícita de COMERCIABILIDAD o APTITUD PARA UN
+PROPÓSITO PARTICULAR. Consulte la licencia GPL para más detalles:
+https://www.gnu.org/licenses/old-licenses/gpl-2.0.html
+
+Incluye:
+- PJSIP (GPL v2 o posterior) - https://www.pjsip.org
+- Qt 6 (LGPL v3) - https://www.qt.io
+- OpenSSL (Apache 2.0) - https://www.openssl.org
+
+Durante la instalación se agrega una regla en el Firewall de Windows para que
+el programa pueda recibir llamadas y audio.

@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Softphone Santa Cruz
+Comment=Teléfono del Gobierno de Santa Cruz
+Exec=softphone-sc
+Icon=softphone-sc
+Terminal=false
+Categories=Network;Telephony;

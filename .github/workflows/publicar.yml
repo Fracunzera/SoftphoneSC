@@ -1,0 +1,158 @@
+# Compila el softphone para Windows y Linux y sube los archivos a la versión publicada.
+# Para sacar una versión nueva: cambiar VERSION y CHANGELOG.md, hacer commit y publicar
+# una Release con la etiqueta vX.Y.Z (igual al archivo VERSION).
+name: instaladores
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  # Opcional: Settings → Secrets and variables → Actions → Variables → SOFTPHONE_PROV_URL
+  SOFTPHONE_PROV_URL: ${{ vars.SOFTPHONE_PROV_URL }}
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: v
+        name: Versión (y que coincida con la etiqueta)
+        run: |
+          v="$(cat VERSION)"; echo "version=$v" >> "$GITHUB_OUTPUT"
+          if [ "${{ github.event_name }}" = "release" ] && [ "$v" != "${GITHUB_REF_NAME#v}" ]; then
+            echo "::error::La etiqueta ($GITHUB_REF_NAME) no coincide con VERSION ($v)"; exit 1
+          fi
+
+  windows:
+    needs: version
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: git make
+
+      - name: Inno Setup
+        shell: pwsh
+        run: choco install innosetup -y --no-progress
+
+      - name: Compilar PJSIP, el softphone, el portable y el instalador
+        shell: msys2 {0}
+        run: |
+          mkdir -p /c/dev dist
+          cp -r "$(cygpath -u "$GITHUB_WORKSPACE")" /c/dev/softphone-sc
+          bash /c/dev/softphone-sc/tools/windows/build.sh "$(cygpath -w "$PWD/dist")"
+
+      - name: Probar la instalación silenciosa (la que usa «Actualizar ahora»)
+        shell: pwsh
+        run: |
+          $p = Start-Process dist\SoftphoneSC-Windows-instalador.exe -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/CURRENTUSER' -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "El instalador terminó con código $($p.ExitCode)" }
+          $exe = "$env:LOCALAPPDATA\Programs\Softphone Santa Cruz\softphone-sc.exe"
+          if (-not (Test-Path $exe)) { throw "No quedó instalado en $exe" }
+          Get-Process softphone-sc -ErrorAction SilentlyContinue | Stop-Process -Force
+
+      - name: Probar que el programa arranca
+        shell: pwsh
+        run: |
+          $exe = "$env:LOCALAPPDATA\Programs\Softphone Santa Cruz\softphone-sc.exe"
+          $p = Start-Process $exe -ArgumentList '--minimizado' -PassThru
+          Start-Sleep 8
+          if ($p.HasExited) { throw "El programa se cerró solo (código $($p.ExitCode))" }
+          Stop-Process $p -Force
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SoftphoneSC-Windows
+          path: |
+            dist/SoftphoneSC-Windows-instalador.exe
+            dist/SoftphoneSC-Windows-portable.zip
+
+      - name: Subir a la versión
+        if: github.event_name == 'release'
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/SoftphoneSC-Windows-instalador.exe
+            dist/SoftphoneSC-Windows-portable.zip
+
+  linux:
+    needs: version
+    runs-on: ubuntu-22.04   # glibc 2.35: el AppImage corre en Debian 12, Ubuntu 22.04+, Mint 21+, Fedora 36+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Paquetes del sistema
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential cmake pkg-config git rpm file libfuse2 xvfb \
+               libssl-dev uuid-dev libasound2-dev libpulse-dev \
+               qt6-base-dev qt6-base-dev-tools qt6-translations-l10n libgl1-mesa-dev \
+               qt6-qpa-plugins libxkbcommon-x11-0 libxcb-cursor0
+          sudo apt-get install -y qtkeychain-qt6-dev || echo "Sin QtKeychain en esta versión de Ubuntu"
+
+      - name: PJSIP
+        run: |
+          git clone --depth 1 https://github.com/pjsip/pjproject.git
+          cd pjproject
+          echo '#define PJMEDIA_HAS_VIDEO 0' > pjlib/include/pj/config_site.h
+          ./configure --prefix=$HOME/pjsip --disable-video --disable-libwebrtc --disable-libyuv CFLAGS="-fPIC -O2"
+          make dep && make -j$(nproc) && make install
+
+      - name: Softphone
+        run: |
+          export PKG_CONFIG_PATH=$HOME/pjsip/lib/pkgconfig
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr \
+                ${SOFTPHONE_PROV_URL:+-DSOFTPHONE_PROV_URL=$SOFTPHONE_PROV_URL}
+          cmake --build build -j$(nproc)
+
+      - name: AppImage
+        run: |
+          DESTDIR=$PWD/AppDir cmake --install build
+          mkdir -p AppDir/usr/translations
+          cp /usr/share/qt6/translations/qtbase_es.qm AppDir/usr/translations/
+          wget -q https://github.com/linuxdeploy/linuxdeploy/releases/download/continuous/linuxdeploy-x86_64.AppImage
+          wget -q https://github.com/linuxdeploy/linuxdeploy-plugin-qt/releases/download/continuous/linuxdeploy-plugin-qt-x86_64.AppImage
+          chmod +x linuxdeploy*.AppImage
+          export QMAKE=/usr/lib/qt6/bin/qmake OUTPUT=SoftphoneSC-Linux-x86_64.AppImage
+          ./linuxdeploy-x86_64.AppImage --appdir AppDir --plugin qt --output appimage \
+             -d AppDir/usr/share/applications/softphone-sc.desktop \
+             -i AppDir/usr/share/icons/hicolor/256x256/apps/softphone-sc.png
+
+      - name: Probar que el AppImage arranca
+        run: |
+          set +e
+          timeout 10 xvfb-run -a ./SoftphoneSC-Linux-x86_64.AppImage --minimizado
+          codigo=$?
+          set -e
+          if [ "$codigo" -ne 124 ]; then echo "La ventana se cerró sola (código $codigo)"; exit 1; fi
+
+      - name: Paquetes .deb y .rpm
+        run: cd build && cpack -G "DEB;RPM"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SoftphoneSC-Linux
+          path: |
+            SoftphoneSC-Linux-x86_64.AppImage
+            build/SoftphoneSC-Linux.deb
+            build/SoftphoneSC-Linux.rpm
+
+      - name: Subir a la versión
+        if: github.event_name == 'release'
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            SoftphoneSC-Linux-x86_64.AppImage
+            build/SoftphoneSC-Linux.deb
+            build/SoftphoneSC-Linux.rpm

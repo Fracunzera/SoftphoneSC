@@ -1,0 +1,13 @@
+# /etc/systemd/system/softphone-prov.service
+[Unit]
+Description=Aprovisionamiento del Softphone Santa Cruz
+After=network-online.target
+
+[Service]
+User=softphone
+WorkingDirectory=/opt/softphone-prov
+ExecStart=/usr/bin/python3 /opt/softphone-prov/prov_server.py --central IP-DE-LA-CENTRAL --csv /opt/softphone-prov/internos.csv --puerto 8080 --url-publica http://IP-DEL-SERVIDOR:8080
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target
