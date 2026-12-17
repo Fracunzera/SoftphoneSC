@@ -56,8 +56,11 @@ jobs:
       - name: Probar la instalación silenciosa (la que usa «Actualizar ahora»)
         shell: pwsh
         run: |
-          $p = Start-Process dist\SoftphoneSC-Windows-instalador.exe -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/CURRENTUSER' -Wait -PassThru
+          # Sin -Wait: esperaría también al softphone que el instalador abre al terminar
+          $p = Start-Process dist\SoftphoneSC-Windows-instalador.exe -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/CURRENTUSER' -PassThru
+          if (-not $p.WaitForExit(300000)) { throw "El instalador no terminó en 5 minutos" }
           if ($p.ExitCode -ne 0) { throw "El instalador terminó con código $($p.ExitCode)" }
+          Start-Sleep 3
           $exe = "$env:LOCALAPPDATA\Programs\Softphone Santa Cruz\softphone-sc.exe"
           if (-not (Test-Path $exe)) { throw "No quedó instalado en $exe" }
           Get-Process softphone-sc -ErrorAction SilentlyContinue | Stop-Process -Force
@@ -66,6 +69,8 @@ jobs:
         shell: pwsh
         run: |
           $exe = "$env:LOCALAPPDATA\Programs\Softphone Santa Cruz\softphone-sc.exe"
+          Get-Process softphone-sc -ErrorAction SilentlyContinue | Stop-Process -Force
+          Start-Sleep 2
           $p = Start-Process $exe -ArgumentList '--minimizado' -PassThru
           Start-Sleep 8
           if ($p.HasExited) { throw "El programa se cerró solo (código $($p.ExitCode))" }
